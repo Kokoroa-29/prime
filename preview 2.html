@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>素数ナンバーゲーム</title>
+
+<style>
+body {
+  font-family: "Segoe UI", sans-serif;
+  background: radial-gradient(circle at top, #1e3c72, #0a0f2c);
+  color: white;
+  text-align: center;
+  margin: 0;
+}
+
+/* タイトル */
+h1 {
+  font-size: 26px;
+  margin: 15px 0;
+  color: #ffcc00;
+  text-shadow: 0 0 10px #ffcc00;
+}
+
+/* カード */
+.card {
+  background: rgba(255,255,255,0.08);
+  border-radius: 20px;
+  padding: 20px;
+  margin: 15px auto;
+  width: 90%;
+  max-width: 420px;
+  box-shadow: 0 0 20px rgba(0,0,0,0.4);
+}
+
+/* 入力 */
+input, select {
+  width: 100%;
+  padding: 14px;
+  font-size: 18px;
+  border-radius: 12px;
+  border: none;
+  margin: 8px 0;
+}
+
+/* ボタン */
+button {
+  width: 100%;
+  padding: 14px;
+  font-size: 18px;
+  margin: 8px 0;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(135deg, #ffcc00, #ffaa00);
+  font-weight: bold;
+  transition: 0.2s;
+}
+
+button:active {
+  transform: scale(0.95);
+}
+
+/* 強調 */
+.highlight {
+  color: #00eaff;
+  font-size: 20px;
+  font-weight: bold;
+}
+
+/* 入力数字 */
+.big-input {
+  font-size: 28px;
+  text-align: center;
+}
+
+/* スコア */
+.score-anim {
+  font-size: 24px;
+  font-weight: bold;
+  color: #ffcc00;
+}
+
+/* 詳細 */
+.small {
+  font-size: 13px;
+  color: #ccc;
+}
+
+/* テーブル */
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+td, th {
+  border: 1px solid #666;
+  padding: 6px;
+}
+
+/* 色 */
+.red { color: #ff6666; }
+.blue { color: #66ccff; }
+.gold { color: gold; }
+
+.hidden { display: none; }
+</style>
+</head>
+
+<body>
+
+<h1>🎲 素数ナンバーゲーム</h1>
+
+<div id="setup" class="card">
+  <p>人数（3〜8）</p>
+  <input type="number" id="playerCount" value="4" min="3" max="8">
+
+  <p>ゲーム数</p>
+  <select id="roundCount">
+    <option value="3">3</option>
+    <option value="5">5</option>
+    <option value="7">7</option>
+    <option value="10">10</option>
+  </select>
+
+  <button onclick="createNameInputs()">▶ スタート</button>
+</div>
+
+<div id="nameArea"></div>
+<div id="gameArea"></div>
+
+<script>
+let names=[],scores=[],inputs=[];
+let currentPlayer=0,currentRound=1,totalRounds=3;
+let playerCountGlobal=0;
+
+/* 戻る */
+function goToTitle(){
+  if(currentPlayer>0 && currentPlayer<names.length){
+    if(!confirm("タイトルへ戻ります。よろしいですか？")) return;
+  }
+  names=[];scores=[];inputs=[];
+  currentPlayer=0;currentRound=1;
+  setup.style.display='block';
+  nameArea.innerHTML='';
+  gameArea.innerHTML='';
+}
+
+/* 名前入力 */
+function createNameInputs(){
+  let count=Number(playerCount.value);
+  if(count<3||count>8){alert("3〜8人");return;}
+  playerCountGlobal=count;
+  totalRounds=Number(roundCount.value);
+
+  let html=`<div class="card"><h3>名前入力</h3>`;
+  for(let i=0;i<count;i++){
+    html+=`<input id="name${i}" placeholder="プレイヤー${i+1}">`;
+  }
+  html+=`<button onclick="startGame()">開始</button>
+         <button onclick="goToTitle()">戻る</button></div>`;
+
+  setup.style.display='none';
+  nameArea.innerHTML=html;
+}
+
+/* 開始 */
+function startGame(){
+  scores=Array(playerCountGlobal).fill(0);
+  names=[];
+  for(let i=0;i<playerCountGlobal;i++){
+    names.push(document.getElementById(`name${i}`).value||`P${i+1}`);
+  }
+  nameArea.innerHTML='';
+  nextInput();
+}
+
+/* 素数 */
+function isPrime(n){
+  if(n<2)return false;
+  for(let i=2;i*i<=n;i++) if(n%i===0)return false;
+  return true;
+}
+function reverseNum(n){
+  return Number(n.toString().split('').reverse().join(''));
+}
+function isPalindrome(n){
+  return n.toString()==n.toString().split('').reverse().join('');
+}
+
+/* 入力 */
+function nextInput(){
+  if(currentPlayer>=names.length){calculateRound();return;}
+
+  gameArea.innerHTML=`
+  <div class="card">
+    <p>Round ${currentRound}/${totalRounds}</p>
+    <p class="highlight">${names[currentPlayer]}</p>
+    <input type="number" id="num" class="big-input" placeholder="1〜999">
+    <button onclick="submitNumber()">決定</button>
+    <button onclick="goToTitle()">やめる</button>
+  </div>`;
+}
+
+/* 入力処理 */
+function submitNumber(){
+  let val=Number(num.value);
+  if(!Number.isInteger(val)||val<1||val>999){
+    alert("3桁以内の自然数を入力してください");
+    return;
+  }
+  inputs[currentPlayer]=val;
+  currentPlayer++;
+  nextInput();
+}
+
+/* 計算 */
+function calculateRound(){
+  let rs=[],dt=[];
+
+  for(let i=0;i<names.length;i++){
+    let n=inputs[i],log=[];
+    if(!isPrime(n)){rs[i]=0;dt[i]="非素数";continue;}
+    if(inputs.filter(x=>x===n).length>1){rs[i]=0;dt[i]="被り";continue;}
+
+    let s=n;
+
+    if(isPalindrome(n)){
+      s*=3;
+      log.push("回文×3");
+    }else{
+      let rev=reverseNum(n);
+      if(isPrime(rev)&&rev!==n){
+        if(inputs.includes(rev)){rs[i]=0;dt[i]="エマープ相殺";continue;}
+        else{s+=rev;log.push("エマープ+"+rev);}
+      }
+    }
+
+    if(inputs.includes(n-2)||inputs.includes(n+2)){
+      s+=100;log.push("+100");
+    }
+
+    rs[i]=s;
+    dt[i]=log.join(" ");
+  }
+
+  let valid=rs.map((s,i)=>({s,i})).filter(x=>x.s>0);
+  if(valid.length){
+    let min=Math.min(...valid.map(x=>inputs[x.i]));
+    let t=valid.filter(x=>inputs[x.i]===min);
+    if(t.length==1){rs[t[0].i]+=400;dt[t[0].i]+=" +400";}
+  }
+
+  scores=scores.map((s,i)=>s+rs[i]);
+  showResult(rs,dt);
+}
+
+/* アニメ */
+function animateScore(el,final){
+  let t=setInterval(()=>{
+    el.innerText=(1000+Math.floor(Math.random()*9000))+"点";
+  },50);
+  setTimeout(()=>{clearInterval(t);el.innerText=final+"点";},1000);
+}
+
+/* 結果 */
+function showResult(rs,dt){
+  let html=`<div class="card"><h3>結果</h3>`;
+  for(let i=0;i<names.length;i++){
+    html+=`${names[i]} → <span id="s${i}" class="score-anim">0000</span><br>
+    <span class="small">${dt[i]}</span><br><br>`;
+  }
+  html+=`<button onclick="nextRound()">次</button>
+         <button onclick="goToTitle()">終了</button></div>`;
+  gameArea.innerHTML=html;
+
+  for(let i=0;i<names.length;i++){
+    animateScore(document.getElementById("s"+i),rs[i]);
+  }
+}
+
+/* 次 */
+function nextRound(){
+  currentRound++;
+  if(currentRound>totalRounds){endGame();return;}
+  inputs=[];currentPlayer=0;
+  nextInput();
+}
+
+/* 終了 */
+function endGame(){
+  let rank=names.map((n,i)=>({n,s:scores[i]}))
+    .sort((a,b)=>b.s-a.s);
+
+  let html=`<div class="card"><h2>🏆 最終結果</h2><table>`;
+  rank.forEach((p,i)=>{
+    html+=`<tr><td>${i+1}</td><td>${p.n}</td><td>${p.s}</td></tr>`;
+  });
+  html+=`</table><button onclick="goToTitle()">タイトル</button></div>`;
+  gameArea.innerHTML=html;
+}
+</script>
+
+</body>
+</html>
